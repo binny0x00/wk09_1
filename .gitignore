@@ -13,6 +13,12 @@
 *.hex
 *.dis
 *.dump
+TAGS
+tags
+cscope.files
+cscope.out
+cscope.in.out
+cscope.po.out
 
 # 빌드 디렉터리
 **/build/
@@ -28,5 +34,4 @@ core
 
 # macOS
 .DS_Store
-.idea/
 .idea/
