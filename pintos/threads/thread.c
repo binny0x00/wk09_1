@@ -299,9 +299,13 @@ thread_yield (void) {
 	struct thread *curr = thread_current ();
 	enum intr_level old_level;
 
+	// CPU가 외부 인터럽트를 처리하는 중이 아니면 인터럽트를 disable하고,
 	ASSERT (!intr_context ());
 
 	old_level = intr_disable ();
+	/*
+	 * idle thread는 ready list가 비어있을 때 next_thread_to_run()이 특별히 반환하는 fallback 스레드
+	 */
 	if (curr != idle_thread)
 		list_push_back (&ready_list, &curr->elem);
 	do_schedule (THREAD_READY);
@@ -524,17 +528,27 @@ thread_launch (struct thread *th) {
 /* Schedules a new process. At entry, interrupts must be off.
  * This function modify current thread's status to status and then
  * finds another thread to run and switches to it.
- * It's not safe to call printf() in the schedule(). */
+ * It's not safe to call printf() in the schedule().
+ *
+ * 스케쥴링은 살아 있는 다른 스레드로 넘어가는 안전한 지점. 이 때 죽은 스레드를 정리하기 가장 자연스럽고 안전한 시점임.
+ * */
 static void
 do_schedule(int status) {
+	// 인터럽트 허용 x, 현재 스레드가 실행 중인 상태에서
 	ASSERT (intr_get_level () == INTR_OFF);
 	ASSERT (thread_current()->status == THREAD_RUNNING);
+	/* 죽은 스레드 청소
+	 * destruction_req가 비어있지 않으면,
+	 * 맨 앞의 list_elem을 하나 꺼내서 해당 elem을 가지는 스레드를 victim으로 설정. 그 스레드가 차지하던 4kB페이지 전체 반납
+	 */
 	while (!list_empty (&destruction_req)) {
 		struct thread *victim =
 			list_entry (list_pop_front (&destruction_req), struct thread, elem);
 		palloc_free_page(victim);
 	}
+	// 현재 스레드 상태 변경
 	thread_current ()->status = status;
+	// 다음 스레드로 전환
 	schedule ();
 }
 
@@ -557,6 +571,7 @@ schedule (void) {
 	process_activate (next);
 #endif
 
+	// 실제 다른 스레드로 전환할 필요가 있을 때만 아래 코드 실행
 	if (curr != next) {
 		/* If the thread we switched from is dying, destroy its struct
 		   thread. This must happen late so that thread_exit() doesn't

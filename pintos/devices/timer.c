@@ -17,7 +17,9 @@
 #error TIMER_FREQ <= 1000 recommended
 #endif
 
-/* Number of timer ticks since OS booted. */
+/* Number of timer ticks since OS booted. 
+* 정적 저장 영역 변수는 C에서 명시적으로 초기화하지 않으면 자동으로 0으로 초기화
+*/
 static int64_t ticks;
 
 /* Number of loops per timer tick.
@@ -70,7 +72,9 @@ timer_calibrate (void) {
 	printf ("%'"PRIu64" loops/s.\n", (uint64_t) loops_per_tick * TIMER_FREQ);
 }
 
-/* Returns the number of timer ticks since the OS booted. */
+/* Returns the number of timer ticks since the OS booted.
+ * OS가 부팅된 이후 경과한 타이머 틱 수를 반환
+ */
 int64_t
 timer_ticks (void) {
 	enum intr_level old_level = intr_disable ();
@@ -87,12 +91,26 @@ timer_elapsed (int64_t then) {
 	return timer_ticks () - then;
 }
 
-/* Suspends execution for approximately TICKS timer ticks. */
+/* Suspends execution for approximately TICKS timer ticks. 
+* ticks : 몇 tick 동안 자고 싶은 지 요청 값
+*/
 void
 timer_sleep (int64_t ticks) {
 	int64_t start = timer_ticks ();
 
+	/*
+	 * busy waiting 문제는 sleep해야 할 스레드가 실제로 block되지 않고, 계속 깨어 있으면서 CPU를 반복적으로 소비한다는 점이다.
+	 * 이 구현에서는 while문을 계속 돌며 thread_yield()와 시간 확인을 반복한다.
+	 * 시간 확인 과정에서 timer_ticks()가 호출되고, 그때마다 전역 tick 값을 안전하게 읽기 위해 인터럽트를 잠깐 껐다가 다시 켠다.
+	 * 그래서 결과적으로 CPU 낭비가 크고, 인터럽트 on/off도 불필요하게 매우 자주 반복된다.
+	 */
+	// timer_sleep()는 인터럽트가 켜진 상태에서 호출되어야 한다.
 	ASSERT (intr_get_level () == INTR_ON);
+	// 시작 시점의 tick과 현재 tick의 차이(경과 tick)가
+	// 요청한 sleep 시간보다 작은 동안,
+	// 현재 스레드는 block되지 않고 thread_yield()를 반복 호출한다.
+	// 그 결과 현재 스레드는 ready_list의 뒤로 들어가며,
+	// 충분한 tick이 지날 때까지 이 과정을 반복한다.
 	while (timer_elapsed (start) < ticks)
 		thread_yield ();
 }

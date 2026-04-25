@@ -100,7 +100,7 @@ static const char *intr_names[INTR_CNT];
    sleep, although they may invoke intr_yield_on_return() to
    request that a new process be scheduled just before the
    interrupt returns. */
-static bool in_external_intr;   /* Are we processing an external interrupt? */
+static bool in_external_intr;   /* Are we processing an external interrupt? CPU가 외부 인터럽트 핸들러 처리 중*/
 static bool yield_on_return;    /* Should we yield on interrupt return? */
 
 /* Programmable Interrupt Controller helpers. */
@@ -119,8 +119,19 @@ intr_get_level (void) {
 	   value off the stack into `flags'.  See [IA32-v2b] "PUSHF"
 	   and "POP" and [IA32-v3a] 5.8.1 "Masking Maskable Hardware
 	   Interrupts". */
+	/*
+	 * pushfq : CPU의 플래그 레지스터(x86-64에서는 RFLAGS) 값을 커널 스택에 8바이트로 저장
+	 * (f: flags, q: quadword, 8바이트 = 64비트 크기)
+	 * popq %0 : 방금 커널 스택에 저장한 64비트 값을 꺼내 flags에 넣는다.
+	 * (%0 : 첫 번째 오퍼랜드)
+	 */
 	asm volatile ("pushfq; popq %0" : "=g" (flags));
 
+	/*
+	 * #define FLAG_IF    (1<<9)	// 오른쪽에서 10번째 자리만 남기고 나머지를 다 0으로 만듦
+	 * RFLAGS 안의 IF(Interrupt Flag) 비트 위치를 가리키는 마스크(원하는 비트를 추출하기 위한 상수)
+	 * IF가 1이면, 마스크 가능한 인터럽트 허용. 0이면, 마스크 가능한 인터럽트 비허용
+	 */
 	return flags & FLAG_IF ? INTR_ON : INTR_OFF;
 }
 
@@ -135,6 +146,10 @@ intr_set_level (enum intr_level level) {
 enum intr_level
 intr_enable (void) {
 	enum intr_level old_level = intr_get_level ();
+	/*
+	 * 지금 외부 인터럽트 처리 문맥(CPU가 지금 “원래 하던 코드”를 잠깐 멈추고, 외부 장치가 보낸 인터럽트를 처리하는 코드 안에 들어가 있는 상태)이 아니어야 한다.
+	 * 즉, 이 코드는 인터럽트 핸들러 안에서 실행되면 안 된다.
+	 */
 	ASSERT (!intr_context ());
 
 	/* Enable interrupts by setting the interrupt flag.
@@ -154,6 +169,13 @@ intr_disable (void) {
 	/* Disable interrupts by clearing the interrupt flag.
 	   See [IA32-v2b] "CLI" and [IA32-v3a] 5.8.1 "Masking Maskable
 	   Hardware Interrupts". */
+	/*
+	 * cli(Clear Interrupt Flag)
+	 * memory를 명시하는 이유?
+	 * 컴파일러는 코드가 쓰인 순서대로 기계어를 만들 의무가 없음. 컴파일러는 최적화를 하면서 메모리 읽기/쓰기 순서를 바꿀 수 있음
+	 * -> 문제 상황 : 인터럽트가 켜진 상태에서 실행되야 하는 코드의 순서 보장 안됨
+	 * -> 명시함으로 '이 어셈블리 문장 기순 앞뒤 메모리 읽기/쓰기의 순서를 함부러 바꾸지 마라. 이 지점은 메모리 관점에서 중요한 경계다' 알려줌
+	 */
 	asm volatile ("cli" : : : "memory");
 
 	return old_level;

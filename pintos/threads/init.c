@@ -70,8 +70,6 @@ main (void) {
 	uint64_t mem_end;
 	char **argv;
 
-	printf("\nWelcom Pintos Week!\n");
-	
 	/* Clear BSS and get machine's RAM size. */
 	bss_init ();
 

@@ -6,3 +6,4 @@
 
 - `implicit-free-list-notes.md`
 - `pointer-and-memory-layout.md`
+- `thread-structure.md`

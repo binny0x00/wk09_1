@@ -28,7 +28,10 @@
 /* Round up to nearest page boundary. */
 #define pg_round_up(va) ((void *) (((uint64_t) (va) + PGSIZE - 1) & ~PGMASK))
 
-/* Round down to nearest page boundary. */
+/* Round down to nearest page boundary.
+ * 주어진 주소를 가장 가까운 아래쪽 페이지 경계 주소로 내린다.
+ * 주소 va의 하위 페이지 오프셋 비트를 지워서, 그 주소가 속한 페이지의 시작 주소를 구하는 매크로
+ */
 #define pg_round_down(va) (void *) ((uint64_t) (va) & ~PGMASK)
 
 /* Kernel virtual address start */
