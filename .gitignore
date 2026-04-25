@@ -38,3 +38,10 @@ core
 
 # Local helper scripts
 scripts/
+
+# Local VS Code / devcontainer overrides
+.devcontainer/devcontainer.json
+.devcontainer/Dockerfile
+.vscode/launch.json
+.vscode/settings.json
+.vscode/tasks.json

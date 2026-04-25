@@ -6,3 +6,9 @@
 
 - `local-run-guide.md`
 - `test-run-guide.md`
+- `codex-vscode-pintos-debug-setup.md`
+
+
+현재 아래 파일을 로컬에서만 변경 무시하도록 설정해 놓음.
+git update-index --skip-worktree .devcontainer/devcontainer.json
+git update-index --skip-worktree .devcontainer/Dockerfile
