@@ -94,10 +94,15 @@ timer_elapsed (int64_t then) {
 /* Suspends execution for approximately TICKS timer ticks. */
 void
 timer_sleep (int64_t ticks) {
-	int64_t start = timer_ticks ();
+	if (ticks <= 0)
+	{
+		return;
+	}
+
+	int64_t start = timer_ticks();
 
 	// timer_sleep()는 인터럽트가 켜진 상태에서 호출되어야 한다.
-	ASSERT (intr_get_level () == INTR_ON);
+	ASSERT(intr_get_level() == INTR_ON);
 
 	// wake_tick 설정
 	struct thread *curr = thread_current();

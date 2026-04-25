@@ -614,6 +614,9 @@ allocate_tid (void) {
 void
 thread_current_sleep(void){
 	struct thread *curr = thread_current();
+	enum intr_level old_level;
+
+	old_level = intr_disable();
 
 	if (list_empty(&sleep_list))
 	{
@@ -624,9 +627,8 @@ thread_current_sleep(void){
 		list_insert_ordered(&sleep_list, &(curr->elem), wake_tick_less, &(curr->wake_tick));
 	}
 
-	intr_disable();
-
 	thread_block();
+	intr_set_level(old_level);
 }
 
 bool
@@ -635,7 +637,7 @@ wake_tick_less(const struct list_elem *a_, const struct list_elem *b_, void *aux
 	const struct thread *a = list_entry(a_, struct thread, elem);
 	const struct thread *b = list_entry(b_, struct thread, elem);
 
-	return a->wake_tick > b->wake_tick;
+	return a->wake_tick < b->wake_tick;
 }
 
 void
