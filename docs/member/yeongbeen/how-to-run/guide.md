@@ -49,3 +49,10 @@ cat tests/threads/alarm-single.result
 # 전체 테스트 확인
 make check
 ```
+
+# alarm 테스트 묶음 실행
+
+```bash
+cd /Users/choeyeongbin/wk09_1
+bash scripts/run-alarm-tests.sh
+```

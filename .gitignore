@@ -35,3 +35,6 @@ core
 # macOS
 .DS_Store
 .idea/
+
+# Local helper scripts
+scripts/

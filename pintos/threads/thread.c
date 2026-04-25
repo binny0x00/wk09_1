@@ -13,6 +13,7 @@
 #include "intrinsic.h"
 #ifdef USERPROG
 #include "userprog/process.h"
+#include <time.h>
 #endif
 
 /* Random value for struct thread's `magic' member.
@@ -27,6 +28,9 @@
 /* List of processes in THREAD_READY state, that is, processes
    that are ready to run but not actually running. */
 static struct list ready_list;
+
+/* 잠재울 스레드 목록 */
+static struct list sleep_list;
 
 /* Idle thread. */
 static struct thread *idle_thread;
@@ -62,6 +66,8 @@ static void init_thread (struct thread *, const char *name, int priority);
 static void do_schedule(int status);
 static void schedule (void);
 static tid_t allocate_tid (void);
+
+static bool wake_tick_less(const struct list_elem *a_, const struct list_elem *b_, void *aux);
 
 /* Returns true if T appears to point to a valid thread. */
 #define is_thread(t) ((t) != NULL && (t)->magic == THREAD_MAGIC)
@@ -108,6 +114,7 @@ thread_init (void) {
 	/* Init the globla thread context */
 	lock_init (&tid_lock);
 	list_init (&ready_list);
+	list_init (&sleep_list);
 	list_init (&destruction_req);
 
 	/* Set up a thread structure for the running thread. */
@@ -602,4 +609,55 @@ allocate_tid (void) {
 	lock_release (&tid_lock);
 
 	return tid;
+}
+
+void
+thread_current_sleep(void){
+	struct thread *curr = thread_current();
+
+	if (list_empty(&sleep_list))
+	{
+		list_push_front(&sleep_list, &(curr->elem));
+	}
+	else
+	{
+		list_insert_ordered(&sleep_list, &(curr->elem), wake_tick_less, &(curr->wake_tick));
+	}
+
+	intr_disable();
+
+	thread_block();
+}
+
+bool
+wake_tick_less(const struct list_elem *a_, const struct list_elem *b_, void *aux)
+{
+	const struct thread *a = list_entry(a_, struct thread, elem);
+	const struct thread *b = list_entry(b_, struct thread, elem);
+
+	return a->wake_tick > b->wake_tick;
+}
+
+void
+thread_wake(int64_t tick_now){
+	if (list_empty(&sleep_list))
+	{
+		return;
+	}
+
+	// ASSERT(intr_get_level() == INTR_OFF);
+
+	struct list_elem *curr = list_front(&sleep_list);
+	while (curr != &(sleep_list.tail))
+	{
+		struct thread *curr_thread = list_entry(curr, struct thread, elem);
+		struct list_elem *next = curr->next;
+		if (curr_thread->wake_tick > tick_now)
+		{
+			break;
+		}
+		list_remove(curr);
+		thread_unblock(curr_thread);
+		curr = next;
+	}
 }

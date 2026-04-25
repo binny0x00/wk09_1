@@ -91,28 +91,20 @@ timer_elapsed (int64_t then) {
 	return timer_ticks () - then;
 }
 
-/* Suspends execution for approximately TICKS timer ticks. 
-* ticks : 몇 tick 동안 자고 싶은 지 요청 값
-*/
+/* Suspends execution for approximately TICKS timer ticks. */
 void
 timer_sleep (int64_t ticks) {
 	int64_t start = timer_ticks ();
 
-	/*
-	 * busy waiting 문제는 sleep해야 할 스레드가 실제로 block되지 않고, 계속 깨어 있으면서 CPU를 반복적으로 소비한다는 점이다.
-	 * 이 구현에서는 while문을 계속 돌며 thread_yield()와 시간 확인을 반복한다.
-	 * 시간 확인 과정에서 timer_ticks()가 호출되고, 그때마다 전역 tick 값을 안전하게 읽기 위해 인터럽트를 잠깐 껐다가 다시 켠다.
-	 * 그래서 결과적으로 CPU 낭비가 크고, 인터럽트 on/off도 불필요하게 매우 자주 반복된다.
-	 */
 	// timer_sleep()는 인터럽트가 켜진 상태에서 호출되어야 한다.
 	ASSERT (intr_get_level () == INTR_ON);
-	// 시작 시점의 tick과 현재 tick의 차이(경과 tick)가
-	// 요청한 sleep 시간보다 작은 동안,
-	// 현재 스레드는 block되지 않고 thread_yield()를 반복 호출한다.
-	// 그 결과 현재 스레드는 ready_list의 뒤로 들어가며,
-	// 충분한 tick이 지날 때까지 이 과정을 반복한다.
-	while (timer_elapsed (start) < ticks)
-		thread_yield ();
+
+	// wake_tick 설정
+	struct thread *curr = thread_current();
+	curr->wake_tick = start + ticks;
+
+	// sleep 리스트에 현재 스레드 삽입
+	thread_current_sleep();
 }
 
 /* Suspends execution for approximately MS milliseconds. */
@@ -143,7 +135,12 @@ timer_print_stats (void) {
 static void
 timer_interrupt (struct intr_frame *args UNUSED) {
 	ticks++;
-	thread_tick ();
+
+	// sleep list에서 wake_ticks확인 후 ready 상태 만들기
+	thread_wake(ticks);
+
+	// 매 tick마다 현재 스레드의 CPU 사용 통계를 갱신하고, time slice를 다 썼으면 인터럽트 종료 후 CPU를 양보하게 만드는 함수
+	thread_tick();
 }
 
 /* Returns true if LOOPS iterations waits for more than one timer
