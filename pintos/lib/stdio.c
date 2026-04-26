@@ -54,7 +54,14 @@ vsnprintf_helper (char ch, void *aux_) {
    terminator.  BUFFER will always be null-terminated unless
    BUF_SIZE is zero.  Returns the number of characters that would
    have been written to BUFFER, not including a null terminator,
-   had there been enough room. */
+   had there been enough room. 
+ 
+   printf()와 유사하지만, 출력 결과가 BUFFER에 저장된다는 점이 다릅니다.
+   BUFFER에는 BUF_SIZE 개 문자를 저장할 수 있는 공간이 있어야 합니다.
+   BUFFER에 최대 BUF_SIZE - 1개의 문자를 쓰고, 그 뒤에 널 종결자를 추가합니다.
+   BUF_SIZE가 0이 아닌 한, BUFFER는 항상 널 종결자로 끝납니다.
+   충분한 공간이 있었다면 BUFFER에 기록되었을 문자 수(널 종결자 제외)를 반환합니다.
+   */
 int
 snprintf (char *buffer, size_t buf_size, const char *format, ...) {
 	va_list args;

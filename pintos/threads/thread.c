@@ -68,7 +68,7 @@ static void schedule (void);
 static tid_t allocate_tid (void);
 
 static bool wake_tick_less(const struct list_elem *a_, const struct list_elem *b_, void *aux);
-
+static bool push_tick_high(const struct list_elem *a_, const struct list_elem *b_, void *aux);
 /* Returns true if T appears to point to a valid thread. */
 #define is_thread(t) ((t) != NULL && (t)->magic == THREAD_MAGIC)
 
@@ -173,6 +173,10 @@ thread_print_stats (void) {
    and adds it to the ready queue.  Returns the thread identifier
    for the new thread, or TID_ERROR if creation fails.
 
+   지정된 초기 우선순위(PRIORITY)를 가진 NAME이라는 이름의 새 커널 스레드를 생성하며,
+   이 스레드는 AUX를 인수로 전달받아 FUNCTION을 실행하고, 이를 ready list에 추가합니다.
+   새 스레드의 스레드 식별자를 반환하며, 생성 실패 시 TID_ERROR를 반환합니다.
+
    If thread_start() has been called, then the new thread may be
    scheduled before thread_create() returns.  It could even exit
    before thread_create() returns.  Contrariwise, the original
@@ -180,9 +184,19 @@ thread_print_stats (void) {
    scheduled.  Use a semaphore or some other form of
    synchronization if you need to ensure ordering.
 
+   thread_start()가 호출된 경우, thread_create()가 반환되기 전에 새 스레드가 스케줄링될 수 있습니다.
+   심지어 thread_create()가 반환되기 전에 종료될 수도 있습니다.
+   반대로, 새 스레드가 스케줄링되기 전까지 기존 스레드가 얼마든지 실행될 수 있습니다.
+   순서를 보장해야 하는 경우 세마포어(semaphore)나 다른 형태의 동기화 기법을 사용하십시오.
+
    The code provided sets the new thread's `priority' member to
    PRIORITY, but no actual priority scheduling is implemented.
-   Priority scheduling is the goal of Problem 1-3. */
+   Priority scheduling is the goal of Problem 1-3.
+
+   제공된 코드는 새 스레드의 `priority' 멤버를 PRIORITY로 설정하지만,
+   실제 우선순위 스케줄링은 구현되어 있지 않습니다.
+   우선순위 스케줄링은 문제 1-3의 목표입니다.
+   */
 tid_t
 thread_create (const char *name, int priority,
 		thread_func *function, void *aux) {
@@ -201,14 +215,17 @@ thread_create (const char *name, int priority,
 	tid = t->tid = allocate_tid ();
 
 	/* Call the kernel_thread if it scheduled.
-	 * Note) rdi is 1st argument, and rsi is 2nd argument. */
+	 * Note) rdi is 1st argument, and rsi is 2nd argument.
+	 *
+	 * kernel_thread(function, aux)
+	 */
 	t->tf.rip = (uintptr_t) kernel_thread;
 	t->tf.R.rdi = (uint64_t) function;
 	t->tf.R.rsi = (uint64_t) aux;
-	t->tf.ds = SEL_KDSEG;
-	t->tf.es = SEL_KDSEG;
-	t->tf.ss = SEL_KDSEG;
-	t->tf.cs = SEL_KCSEG;
+	t->tf.ds = SEL_KDSEG;	// data segment
+	t->tf.es = SEL_KDSEG;	// extra segment
+	t->tf.ss = SEL_KDSEG;	// stack segment
+	t->tf.cs = SEL_KCSEG;	// code segment
 	t->tf.eflags = FLAG_IF;
 
 	/* Add to run queue. */
@@ -247,9 +264,21 @@ thread_unblock (struct thread *t) {
 
 	old_level = intr_disable ();
 	ASSERT (t->status == THREAD_BLOCKED);
-	list_push_back (&ready_list, &t->elem);
+
+	// ready_list에 우선순위 기준으로 정렬해서 넣기
+	list_insert_ordered(&ready_list, &(t->elem), push_tick_high, &(t->priority));
+	
 	t->status = THREAD_READY;
 	intr_set_level (old_level);
+}
+
+bool
+push_tick_high(const struct list_elem *a_, const struct list_elem *b_, void *aux)
+{
+	const struct thread *a = list_entry(a_, struct thread, elem);
+	const struct thread *b = list_entry(b_, struct thread, elem);
+
+	return a->priority > b->priority;
 }
 
 /* Returns the name of the running thread. */
@@ -598,7 +627,9 @@ schedule (void) {
 	}
 }
 
-/* Returns a tid to use for a new thread. */
+/* Returns a tid to use for a new thread.
+ * next_tid 공유 변수. lock으로 보호
+ */
 static tid_t
 allocate_tid (void) {
 	static tid_t next_tid = 1;

@@ -36,11 +36,15 @@
    nonnegative integer along with two atomic operators for
    manipulating it:
 
+   SEMA를 VALUE로(음수가 아닌 정수 값) 초기화
+   semaphore를 조작하기 위한 두 가지 원자 연산자 있음
+
    - down or "P": wait for the value to become positive, then
-   decrement it.
+   decrement it.	// 값이 양수가 될 때까지 대기한 후, 값을 1 감소시킴
 
    - up or "V": increment the value (and wake up one waiting
-   thread, if any). */
+   thread, if any). // 값을 1 증가시킴 (대기 중인 스레드가 있다면 해당 스레드를 깨움)
+   */
 void
 sema_init (struct semaphore *sema, unsigned value) {
 	ASSERT (sema != NULL);
@@ -52,11 +56,20 @@ sema_init (struct semaphore *sema, unsigned value) {
 /* Down or "P" operation on a semaphore.  Waits for SEMA's value
    to become positive and then atomically decrements it.
 
+   세마포어에 대한 다운(Down) 또는 “P” 연산입니다.
+   SEMA의 값이 양수가 될 때까지 대기한 후, 이를 원자적으로 감소시킵니다.
+
    This function may sleep, so it must not be called within an
    interrupt handler.  This function may be called with
    interrupts disabled, but if it sleeps then the next scheduled
    thread will probably turn interrupts back on. This is
-   sema_down function. */
+   sema_down function.
+
+   이 함수는 대기 상태에 들어갈 수 있으므로 인터럽트 핸들러 내에서 호출해서는 안 됩니다.
+   이 함수는 인터럽트가 비활성화된 상태에서 호출할 수 있지만,
+   대기 상태에 들어갈 경우 다음에 스케줄링된 스레드가 인터럽트를 다시 활성화할 가능성이 높습니다.
+   이 함수는 sema_down 함수입니다.
+   */
 void
 sema_down (struct semaphore *sema) {
 	enum intr_level old_level;
@@ -181,12 +194,19 @@ lock_init (struct lock *lock) {
    This function may sleep, so it must not be called within an
    interrupt handler.  This function may be called with
    interrupts disabled, but interrupts will be turned back on if
-   we need to sleep. */
+   we need to sleep.
+
+   LOCK을 획득하며, 필요한 경우 사용 가능해질 때까지 대기합니다.
+   해당 잠금 장치는 현재 스레드가 이미 보유 중이어서는 안 됩니다.
+   이 함수는 대기 상태에 들어갈 수 있으므로 인터럽트 핸들러 내에서 호출해서는 안 됩니다.
+   이 함수는 인터럽트가 비활성화된 상태에서 호출할 수 있지만, 대기해야 할 경우 인터럽트가 다시 활성화됩니다.
+
+   */
 void
 lock_acquire (struct lock *lock) {
 	ASSERT (lock != NULL);
-	ASSERT (!intr_context ());
-	ASSERT (!lock_held_by_current_thread (lock));
+	ASSERT (!intr_context ());	// 외부 인터럽트 처리 중 아니여야 함
+	ASSERT (!lock_held_by_current_thread (lock));	// 현재 스레드가 lock이 걸린 상태가 아니여야 함
 
 	sema_down (&lock->semaphore);
 	lock->holder = thread_current ();
@@ -220,7 +240,7 @@ lock_try_acquire (struct lock *lock) {
 void
 lock_release (struct lock *lock) {
 	ASSERT (lock != NULL);
-	ASSERT (lock_held_by_current_thread (lock));
+	ASSERT (lock_held_by_current_thread (lock));	// lock 보유 x
 
 	lock->holder = NULL;
 	sema_up (&lock->semaphore);
@@ -228,7 +248,9 @@ lock_release (struct lock *lock) {
 
 /* Returns true if the current thread holds LOCK, false
    otherwise.  (Note that testing whether some other thread holds
-   a lock would be racy.) */
+   a lock would be racy.)
+  (다른 스레드가 락을 보유하고 있는지 확인하는 작업은 경합 상태가 발생할 수 있음)
+   */
 bool
 lock_held_by_current_thread (const struct lock *lock) {
 	ASSERT (lock != NULL);
