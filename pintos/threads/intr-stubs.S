@@ -216,6 +216,7 @@ intr_stubs:
  * STUB(NUMBER, TYPE) 매크로 정의
  *   .text 섹션에 intrNN_stub 함수를 생성하고,
  *   .data 섹션의 intr_stubs[]에 해당 함수 포인터를 추가한다.
+ *-----------------------------------------------------------------------*/
 #define STUB(NUMBER, TYPE)                      \
 .section .text;                                  \
 .globl intr##NUMBER##_stub;                     \

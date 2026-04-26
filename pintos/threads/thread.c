@@ -137,6 +137,7 @@ thread_init (void) {
 	/* 전역 자료구조 초기화 */
 	lock_init (&tid_lock);       /* tid 할당용 락 */
 	list_init (&ready_list);     /* 실행 대기 큐 */
+	list_init (&sleep_list);     /* sleep 중인 스레드 큐 */
 	list_init (&destruction_req); /* 종료 스레드 해제 대기열 */
 
 	/* 현재 실행 흐름을 "main" 스레드로 등록한다.
