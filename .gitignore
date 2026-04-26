@@ -45,3 +45,8 @@ scripts/
 .vscode/launch.json
 .vscode/settings.json
 .vscode/tasks.json
+.idea/
+-e 
+
+# CLion 전용 (IDE 코드 분석용)
+CMakeLists.txt

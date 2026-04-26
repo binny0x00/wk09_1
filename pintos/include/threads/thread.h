@@ -107,7 +107,6 @@ struct thread {
 	/* Owned by thread.c. */
 	struct intr_frame tf;               /* Information for switching */
 	unsigned magic;                     /* Detects stack overflow. */
-
 	int64_t wake_tick;
 };
 
@@ -147,5 +146,4 @@ void do_iret (struct intr_frame *tf);
 
 void thread_current_sleep(void);
 void thread_wake(int64_t tick_now);
-
 #endif /* threads/thread.h */
